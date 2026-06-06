@@ -5,39 +5,28 @@
 
     <!-- Summary cards -->
     <div class="summary-cards" v-if="stats">
-      <div class="summary-card glass-card">
-        <span class="card-icon">&#x2B50;</span>
-        <span class="card-value">{{ stats.totalRecords }}</span>
-        <span class="card-label">总记录数</span>
-      </div>
-      <div class="summary-card glass-card">
-        <span class="card-icon">&#x1F525;</span>
-        <span class="card-value">{{ stats.streakDays }}</span>
-        <span class="card-label">连续打卡天数</span>
-      </div>
-      <div class="summary-card glass-card">
-        <span class="card-icon">{{ moodEmojis[stats.mostFrequentMood] || '✨' }}</span>
-        <span class="card-value">{{ moodNames[stats.mostFrequentMood] || '-' }}</span>
-        <span class="card-label">最常见情绪</span>
-      </div>
-      <div class="summary-card glass-card">
-        <span class="card-icon">&#x1F30C;</span>
-        <span class="card-value">{{ Object.keys(stats.moodDistribution || {}).length }}</span>
-        <span class="card-label">情绪种类数</span>
+      <div v-for="(card, idx) in summaryCards" :key="card.label"
+           class="summary-card glass-card"
+           :style="{ animationDelay: idx * 0.1 + 's' }">
+        <span class="card-icon">{{ card.icon }}</span>
+        <span class="card-value">{{ card.value }}</span>
+        <span class="card-label">{{ card.label }}</span>
+        <div class="card-shine"></div>
       </div>
     </div>
 
     <!-- Charts -->
     <div class="charts-grid" v-if="stats">
-      <div class="chart-card glass-card">
+      <div class="chart-card glass-card" style="animation: slideUp 0.5s 0.4s ease both;">
         <h3>情绪分布</h3>
         <v-chart :option="distributionChart" autoresize style="height: 300px;" />
       </div>
-      <div class="chart-card glass-card">
+      <div class="chart-card glass-card" style="animation: slideUp 0.5s 0.5s ease both;">
         <h3>情绪强度对比</h3>
         <v-chart :option="intensityChart" autoresize style="height: 300px;" />
       </div>
-      <div class="chart-card glass-card full-width" v-if="stats.dailyTrend && stats.dailyTrend.length > 0">
+      <div class="chart-card glass-card full-width" v-if="stats.dailyTrend && stats.dailyTrend.length > 0"
+           style="animation: slideUp 0.5s 0.6s ease both;">
         <h3>30天情绪趋势</h3>
         <v-chart :option="trendChart" autoresize style="height: 300px;" />
       </div>
@@ -76,6 +65,16 @@ const moodColors = {
   joy: '#FFD700', love: '#FF69B4', calm: '#00CED1', sad: '#4169E1',
   angry: '#FF4500', anxious: '#9370DB', surprise: '#00FF7F', hope: '#FFFFF0'
 }
+
+const summaryCards = computed(() => {
+  if (!stats.value) return []
+  return [
+    { icon: '\u{2B50}', value: stats.value.totalRecords, label: '总记录数' },
+    { icon: '\u{1F525}', value: stats.value.streakDays, label: '连续打卡天数' },
+    { icon: moodEmojis[stats.value.mostFrequentMood] || '✨', value: moodNames[stats.value.mostFrequentMood] || '-', label: '最常见情绪' },
+    { icon: '\u{1F30C}', value: Object.keys(stats.value.moodDistribution || {}).length, label: '情绪种类数' }
+  ]
+})
 
 const distributionChart = computed(() => {
   if (!stats.value?.moodDistribution) return {}
@@ -171,12 +170,14 @@ onMounted(async () => {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  animation: slideUp 0.5s ease both;
 }
 
 .page-desc {
   color: var(--text-muted);
   font-size: 14px;
   margin-bottom: 32px;
+  animation: slideUp 0.5s 0.05s ease both;
 }
 
 .summary-cards {
@@ -192,11 +193,36 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  position: relative;
+  overflow: hidden;
+  animation: slideUp 0.5s ease both;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.summary-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 30px rgba(108, 92, 231, 0.15);
 }
 
 .card-icon { font-size: 28px; }
 .card-value { font-size: 24px; font-weight: 800; color: var(--text-primary); }
 .card-label { font-size: 12px; color: var(--text-muted); }
+
+.card-shine {
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,0.04) 50%, transparent 70%);
+  transform: rotate(30deg);
+  transition: all 0.6s;
+  pointer-events: none;
+}
+
+.summary-card:hover .card-shine {
+  transform: rotate(30deg) translateX(50%);
+}
 
 .charts-grid {
   display: grid;
@@ -206,6 +232,12 @@ onMounted(async () => {
 
 .chart-card {
   padding: 24px;
+  transition: all 0.3s;
+}
+
+.chart-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
 }
 
 .chart-card h3 {
@@ -222,8 +254,14 @@ onMounted(async () => {
   text-align: center;
   padding: 80px 0;
   color: var(--text-muted);
+  animation: fadeIn 0.8s ease;
 }
-.empty-icon { font-size: 60px; display: block; margin-bottom: 16px; }
+.empty-icon {
+  font-size: 60px;
+  display: block;
+  margin-bottom: 16px;
+  animation: floatSlow 4s ease-in-out infinite;
+}
 
 @media (max-width: 768px) {
   .summary-cards { grid-template-columns: repeat(2, 1fr); }

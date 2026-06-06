@@ -4,8 +4,13 @@
     <p class="page-desc">发现其他人的宇宙，感受不同的情绪星系</p>
 
     <div class="galaxy-grid" v-if="galaxies.length > 0">
-      <div v-for="galaxy in galaxies" :key="galaxy.id"
-           class="galaxy-card glass-card" @click="viewGalaxy(galaxy)">
+      <div v-for="(galaxy, idx) in galaxies" :key="galaxy.id"
+           class="galaxy-card glass-card"
+           :style="{ animationDelay: idx * 0.08 + 's' }"
+           @click="viewGalaxy(galaxy)">
+        <div class="card-orbit">
+          <div class="orbit-ring"></div>
+        </div>
         <div class="card-avatar">
           <span>{{ galaxy.nickname?.[0] || '?' }}</span>
         </div>
@@ -78,12 +83,14 @@ onMounted(() => loadGalaxies())
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  animation: slideUp 0.5s ease both;
 }
 
 .page-desc {
   color: var(--text-muted);
   font-size: 14px;
   margin-bottom: 40px;
+  animation: slideUp 0.5s 0.05s ease both;
 }
 
 .galaxy-grid {
@@ -93,15 +100,55 @@ onMounted(() => loadGalaxies())
 }
 
 .galaxy-card {
-  padding: 28px;
+  padding: 32px 28px;
   text-align: center;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  animation: slideUp 0.5s ease both;
 }
 
 .galaxy-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--nebula-purple);
+  transform: translateY(-6px);
+  border-color: rgba(108, 92, 231, 0.4);
+  box-shadow: 0 12px 40px rgba(108, 92, 231, 0.15);
+}
+
+.galaxy-card:active {
+  transform: translateY(-2px) scale(0.98);
+}
+
+/* Orbit decoration */
+.card-orbit {
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 120px;
+  height: 120px;
+  pointer-events: none;
+}
+
+.orbit-ring {
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(108, 92, 231, 0.08);
+  border-radius: 50%;
+  animation: orbitSpin 20s linear infinite;
+  position: relative;
+}
+
+.orbit-ring::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  background: var(--nebula-purple);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--nebula-purple);
+  transform: translateX(-50%);
 }
 
 .card-avatar {
@@ -116,12 +163,23 @@ onMounted(() => loadGalaxies())
   font-size: 24px;
   color: white;
   font-weight: bold;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 4px 20px rgba(108, 92, 231, 0.3);
+}
+
+.galaxy-card:hover .card-avatar {
+  transform: scale(1.1) rotate(5deg);
 }
 
 .card-name {
   font-size: 16px;
   color: var(--text-primary);
   margin-bottom: 4px;
+  transition: color 0.3s;
+}
+
+.galaxy-card:hover .card-name {
+  color: var(--nebula-violet);
 }
 
 .card-user {
@@ -132,25 +190,32 @@ onMounted(() => loadGalaxies())
 
 .visit-btn {
   padding: 8px 24px;
-  background: rgba(108, 92, 231, 0.15);
-  border: 1px solid rgba(108, 92, 231, 0.3);
+  background: rgba(108, 92, 231, 0.1);
+  border: 1px solid rgba(108, 92, 231, 0.2);
   border-radius: 20px;
   color: var(--nebula-purple);
   font-size: 13px;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: all 0.25s;
 }
 
 .visit-btn:hover {
-  background: rgba(108, 92, 231, 0.3);
+  background: rgba(108, 92, 231, 0.25);
+  transform: translateX(4px);
 }
 
 .empty-state {
   text-align: center;
   padding: 80px 0;
   color: var(--text-muted);
+  animation: fadeIn 0.8s ease;
 }
-.empty-icon { font-size: 60px; display: block; margin-bottom: 16px; }
+.empty-icon {
+  font-size: 60px;
+  display: block;
+  margin-bottom: 16px;
+  animation: floatSlow 4s ease-in-out infinite;
+}
 
 :deep(.el-dialog) {
   background: var(--space-dark) !important;
