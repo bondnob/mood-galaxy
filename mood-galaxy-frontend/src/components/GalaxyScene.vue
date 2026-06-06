@@ -65,7 +65,7 @@ const moodNames = {
 }
 
 let scene, camera, renderer, controls, animId
-let starGroup, nebulaGroup, bgStars
+let starGroup, nebulaGroup, bgStars, starDust
 let raycaster, mouse
 
 function init() {
@@ -111,6 +111,7 @@ function init() {
   scene.add(nebulaGroup)
 
   createBackgroundStars()
+  createDenseStarDust()
   createNebula()
   createGalaxyCore()
 
@@ -148,6 +149,40 @@ function createBackgroundStars() {
   const material = new THREE.PointsMaterial({ size: 0.15, vertexColors: true, transparent: true, opacity: 0.8 })
   bgStars = new THREE.Points(geometry, material)
   scene.add(bgStars)
+}
+
+// 密铺暗星层 — 填满画布，加厚星空底色
+function createDenseStarDust() {
+  const count = 8000
+  const geo = new THREE.BufferGeometry()
+  const pos = new Float32Array(count * 3)
+  const sizes = new Float32Array(count)
+
+  for (let i = 0; i < count; i++) {
+    // 均匀球壳分布，近处多远处少，确保任何视角都铺满
+    const r = 10 + Math.pow(Math.random(), 0.4) * 70
+    const theta = Math.random() * Math.PI * 2
+    const phi = Math.acos(2 * Math.random() - 1)
+    pos[i * 3]     = r * Math.sin(phi) * Math.cos(theta)
+    pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta)
+    pos[i * 3 + 2] = r * Math.cos(phi)
+    sizes[i] = 0.5 + Math.random() * 1.5  // 用 attribute 控制大小差异
+  }
+
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1))
+
+  const mat = new THREE.PointsMaterial({
+    size: 0.06,
+    color: 0x8888aa,
+    transparent: true,
+    opacity: 0.5,
+    sizeAttenuation: true,
+    depthWrite: false
+  })
+
+  starDust = new THREE.Points(geo, mat)
+  scene.add(starDust)
 }
 
 function createNebula() {
@@ -287,12 +322,16 @@ function buildStars() {
 function animate() {
   animId = requestAnimationFrame(animate)
 
-  // Rotate nebula slowly
+  // Rotate layers at different speeds for parallax depth
   if (nebulaGroup) {
     nebulaGroup.rotation.y += 0.0004
   }
   if (bgStars) {
     bgStars.rotation.y += 0.0001
+  }
+  if (starDust) {
+    starDust.rotation.y += 0.00005
+    starDust.rotation.x += 0.00002
   }
 
   // Pulse star glows
