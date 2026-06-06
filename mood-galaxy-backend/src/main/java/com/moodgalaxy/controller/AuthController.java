@@ -3,6 +3,7 @@ package com.moodgalaxy.controller;
 import com.moodgalaxy.dto.LoginRequest;
 import com.moodgalaxy.dto.RegisterRequest;
 import com.moodgalaxy.dto.Result;
+import com.moodgalaxy.dto.UpdateUserRequest;
 import com.moodgalaxy.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -32,5 +33,11 @@ public class AuthController {
     public Result<Map<String, Object>> getCurrentUser(Authentication auth) {
         Long userId = (Long) auth.getPrincipal();
         return Result.success(authService.getUserInfo(userId));
+    }
+
+    @PutMapping("/me")
+    public Result<Map<String, Object>> updateUser(Authentication auth, @RequestBody UpdateUserRequest request) {
+        Long userId = (Long) auth.getPrincipal();
+        return Result.success(authService.updateUser(userId, request));
     }
 }

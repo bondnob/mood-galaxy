@@ -3,6 +3,7 @@ package com.moodgalaxy.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.moodgalaxy.dto.LoginRequest;
 import com.moodgalaxy.dto.RegisterRequest;
+import com.moodgalaxy.dto.UpdateUserRequest;
 import com.moodgalaxy.entity.User;
 import com.moodgalaxy.exception.BusinessException;
 import com.moodgalaxy.mapper.UserMapper;
@@ -61,6 +62,19 @@ public class AuthService {
     public Map<String, Object> getUserInfo(Long userId) {
         User user = userMapper.selectById(userId);
         if (user == null) throw new BusinessException("用户不存在");
+        return buildUserInfo(user);
+    }
+
+    public Map<String, Object> updateUser(Long userId, UpdateUserRequest request) {
+        User user = userMapper.selectById(userId);
+        if (user == null) throw new BusinessException("用户不存在");
+        if (request.getNickname() != null && !request.getNickname().isBlank()) {
+            user.setNickname(request.getNickname().trim());
+        }
+        if (request.getGalaxyName() != null && !request.getGalaxyName().isBlank()) {
+            user.setGalaxyName(request.getGalaxyName().trim());
+        }
+        userMapper.updateById(user);
         return buildUserInfo(user);
     }
 

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -20,9 +21,14 @@ public class MoodService {
 
     private final MoodMapper moodMapper;
     private final MoodTagMapper moodTagMapper;
+    private final MoodTagService moodTagService;
     private final AchievementService achievementService;
 
-    // 情绪类型 → 颜色映射
+    // #13: 合法情绪类型枚举
+    private static final Set<String> VALID_MOOD_TYPES = Set.of(
+            "joy", "love", "calm", "sad", "angry", "anxious", "surprise", "hope"
+    );
+
     private static final Map<String, String> MOOD_COLORS = Map.of(
             "joy", "#FFD700",
             "love", "#FF69B4",
@@ -34,7 +40,6 @@ public class MoodService {
             "hope", "#FFFFF0"
     );
 
-    // 情绪类型 → 角度 (均分360°)
     private static final Map<String, Double> MOOD_ANGLES = Map.of(
             "joy", 0.0,
             "love", 45.0,
@@ -48,40 +53,45 @@ public class MoodService {
 
     @Transactional
     public Mood createMood(Long userId, MoodRequest request) {
+        // #13: 校验情绪类型
+        if (!VALID_MOOD_TYPES.contains(request.getMoodType())) {
+            throw new BusinessException("无效的情绪类型: " + request.getMoodType());
+        }
+
         Mood mood = new Mood();
         mood.setUserId(userId);
         mood.setMoodType(request.getMoodType());
         mood.setIntensity(request.getIntensity());
         mood.setNote(request.getNote());
-
-        // 设置星星属性
         mood.setColor(MOOD_COLORS.getOrDefault(request.getMoodType(), "#FFFFFF"));
         mood.setSize(0.5f + request.getIntensity() * 0.15f);
-
-        // 计算3D位置
         calculatePosition(mood);
 
         moodMapper.insert(mood);
 
-        // 保存标签
-        if (request.getTags() != null) {
-            for (String tag : request.getTags()) {
-                MoodTag moodTag = new MoodTag();
-                moodTag.setMoodId(mood.getId());
-                moodTag.setTag(tag);
-                moodTagMapper.insert(moodTag);
-            }
+        // #3: 标签批量插入
+        if (request.getTags() != null && !request.getTags().isEmpty()) {
+            List<MoodTag> tagEntities = request.getTags().stream()
+                    .filter(t -> t != null && !t.trim().isEmpty())
+                    .distinct()
+                    .limit(5)
+                    .map(tag -> {
+                        MoodTag mt = new MoodTag();
+                        mt.setMoodId(mood.getId());
+                        mt.setTag(tag.trim());
+                        return mt;
+                    })
+                    .collect(Collectors.toList());
+            moodTagService.saveBatch(tagEntities);
         }
 
-        // 检查成就
         achievementService.checkAchievements(userId);
-
         return mood;
     }
 
     public Page<Mood> getMoodList(Long userId, int page, int size) {
         return moodMapper.selectPage(
-                new Page<>(page, size),
+                new Page<>(page, Math.min(size, 50)),
                 new LambdaQueryWrapper<Mood>()
                         .eq(Mood::getUserId, userId)
                         .orderByDesc(Mood::getCreatedAt)
@@ -93,6 +103,7 @@ public class MoodService {
                 new LambdaQueryWrapper<Mood>()
                         .eq(Mood::getUserId, userId)
                         .orderByAsc(Mood::getCreatedAt)
+                        .last("LIMIT 5000")
         );
     }
 
@@ -107,13 +118,12 @@ public class MoodService {
 
     private void calculatePosition(Mood mood) {
         double angle = Math.toRadians(MOOD_ANGLES.getOrDefault(mood.getMoodType(), 0.0));
-        Random random = new Random(mood.getId() != null ? mood.getId() : System.currentTimeMillis());
+        // 用 userId + 时间戳确保不同记录坐标不同
+        Random random = new Random(System.nanoTime());
 
-        // 距离: 随机偏移，但用intensity调整（高强度更靠近中心）
         double baseRadius = 3.0 + random.nextDouble() * 7.0;
         double radius = baseRadius * (1.0 - mood.getIntensity() * 0.03);
 
-        // 加入随机偏移避免重叠
         double offsetX = (random.nextDouble() - 0.5) * 2.0;
         double offsetZ = (random.nextDouble() - 0.5) * 2.0;
 

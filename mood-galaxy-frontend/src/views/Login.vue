@@ -31,21 +31,23 @@
           <button :class="{ active: !isLogin }" @click="isLogin = false">注册</button>
         </div>
 
-        <form @submit.prevent="handleSubmit" class="login-form">
+        <form @submit.prevent="handleSubmit" class="login-form" aria-label="登录注册表单">
           <div class="form-group">
-            <label>用户名</label>
-            <el-input v-model="form.username" placeholder="请输入用户名" size="large" prefix-icon="User" />
+            <label for="login-username">用户名</label>
+            <el-input id="login-username" v-model="form.username" placeholder="请输入用户名" size="large"
+                      prefix-icon="User" aria-required="true" autocomplete="username" />
           </div>
 
           <div class="form-group" v-if="!isLogin">
-            <label>昵称</label>
-            <el-input v-model="form.nickname" placeholder="给自己起个宇宙名字" size="large" prefix-icon="UserFilled" />
+            <label for="login-nickname">昵称</label>
+            <el-input id="login-nickname" v-model="form.nickname" placeholder="给自己起个宇宙名字" size="large"
+                      prefix-icon="UserFilled" autocomplete="nickname" />
           </div>
 
           <div class="form-group">
-            <label>密码</label>
-            <el-input v-model="form.password" type="password" placeholder="请输入密码" size="large"
-                      prefix-icon="Lock" show-password />
+            <label for="login-password">密码</label>
+            <el-input id="login-password" v-model="form.password" type="password" placeholder="请输入密码" size="large"
+                      prefix-icon="Lock" show-password aria-required="true" autocomplete="current-password" />
           </div>
 
           <el-button type="primary" size="large" native-type="submit" :loading="loading" class="submit-btn">

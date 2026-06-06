@@ -38,8 +38,9 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
-import * as THREE from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+
+// #12: Three.js 动态导入，不打入首屏包
+let THREE, OrbitControls
 
 const props = defineProps({
   stars: { type: Array, default: () => [] },
@@ -68,8 +69,15 @@ let scene, camera, renderer, controls, animId
 let starGroup, nebulaGroup, bgStars, starDust
 let raycaster, mouse
 
-function init() {
+async function init() {
   if (!container.value) return
+
+  // #12: 动态加载 Three.js
+  const threeModule = await import('three')
+  THREE = threeModule
+  const controlsModule = await import('three/addons/controls/OrbitControls.js')
+  OrbitControls = controlsModule.OrbitControls
+
   const w = container.value.clientWidth
   const h = container.value.clientHeight
 
@@ -400,6 +408,22 @@ function onMouseMove(event) {
   renderer.domElement.style.cursor = intersects.length > 0 ? 'pointer' : 'default'
 }
 
+// #7: 递归释放 Three.js 对象的 GPU 资源
+function disposeObject(obj) {
+  if (!obj) return
+  if (obj.geometry) obj.geometry.dispose()
+  if (obj.material) {
+    if (Array.isArray(obj.material)) {
+      obj.material.forEach(m => m.dispose())
+    } else {
+      obj.material.dispose()
+    }
+  }
+  if (obj.children) {
+    [...obj.children].forEach(child => disposeObject(child))
+  }
+}
+
 function onResize() {
   if (!container.value) return
   const w = container.value.clientWidth
@@ -414,18 +438,38 @@ watch(() => props.stars, () => {
 }, { deep: true })
 
 onMounted(() => {
-  nextTick(() => init())
+  nextTick(() => init().catch(e => console.error('Galaxy init failed:', e)))
 })
 
 onUnmounted(() => {
   if (animId) cancelAnimationFrame(animId)
   window.removeEventListener('resize', onResize)
+  // #7: 释放所有 Three.js 对象的 GPU 资源
+  disposeObject(starGroup)
+  disposeObject(nebulaGroup)
+  disposeObject(bgStars)
+  disposeObject(starDust)
+  if (scene) {
+    scene.traverse(obj => {
+      if (obj.geometry) obj.geometry.dispose()
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose())
+        else obj.material.dispose()
+      }
+    })
+  }
   if (renderer) {
     renderer.domElement.removeEventListener('click', onClick)
     renderer.domElement.removeEventListener('mousemove', onMouseMove)
     renderer.dispose()
+    // 移除 canvas DOM
+    if (renderer.domElement.parentElement) {
+      renderer.domElement.parentElement.removeChild(renderer.domElement)
+    }
   }
   if (controls) controls.dispose()
+  scene = null; camera = null; renderer = null
+  starGroup = null; nebulaGroup = null; bgStars = null; starDust = null
 })
 </script>
 
