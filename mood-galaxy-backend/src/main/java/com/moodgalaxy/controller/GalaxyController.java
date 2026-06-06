@@ -28,6 +28,11 @@ public class GalaxyController {
         return Result.success(galaxyService.getGalaxyData(userId));
     }
 
+    @GetMapping("/public")
+    public Result<GalaxyData> getPublicGalaxy() {
+        return Result.success(galaxyService.getPublicGalaxyData());
+    }
+
     @GetMapping("/{userId}")
     public Result<GalaxyData> getUserGalaxy(@PathVariable Long userId) {
         User user = userMapper.selectById(userId);

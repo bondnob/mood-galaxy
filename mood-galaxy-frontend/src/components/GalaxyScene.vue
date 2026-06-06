@@ -22,12 +22,16 @@
     </div>
 
     <div class="galaxy-hint" v-if="!loading && stars.length === 0">
-      <p>&#x1F30C; 你的星系还是空的</p>
-      <p>记录第一个情绪，点亮你的第一颗星</p>
+      <p>&#x1F30C; {{ emptyText }}</p>
+      <p>{{ emptySubText }}</p>
     </div>
 
     <div class="galaxy-stats" v-if="stars.length > 0">
       <span>{{ stars.length }} 颗星</span>
+    </div>
+
+    <div class="galaxy-label" v-if="galaxyLabel">
+      <span>{{ galaxyLabel }}</span>
     </div>
   </div>
 </template>
@@ -39,7 +43,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 const props = defineProps({
   stars: { type: Array, default: () => [] },
-  interactive: { type: Boolean, default: true }
+  interactive: { type: Boolean, default: true },
+  galaxyLabel: { type: String, default: '' },
+  emptyText: { type: String, default: '星系还是空的' },
+  emptySubText: { type: String, default: '记录第一个情绪，点亮你的第一颗星' }
 })
 
 const emit = defineEmits(['starClick'])
@@ -58,7 +65,7 @@ const moodNames = {
 }
 
 let scene, camera, renderer, controls, animId
-let starGroup, nebulaParticles, bgStars
+let starGroup, nebulaGroup, bgStars
 let raycaster, mouse
 
 function init() {
@@ -68,7 +75,7 @@ function init() {
 
   // Scene
   scene = new THREE.Scene()
-  scene.fog = new THREE.FogExp2(0x050816, 0.02)
+  scene.fog = new THREE.FogExp2(0x050816, 0.012)
 
   // Camera
   camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 1000)
@@ -99,6 +106,9 @@ function init() {
   // Groups
   starGroup = new THREE.Group()
   scene.add(starGroup)
+  nebulaGroup = new THREE.Group()
+  nebulaGroup.rotation.x = Math.PI * 0.1  // slight tilt for depth
+  scene.add(nebulaGroup)
 
   createBackgroundStars()
   createNebula()
@@ -141,11 +151,6 @@ function createBackgroundStars() {
 }
 
 function createNebula() {
-  const geometry = new THREE.BufferGeometry()
-  const count = 3000
-  const positions = new Float32Array(count * 3)
-  const colors = new Float32Array(count * 3)
-
   const nebulaColors = [
     new THREE.Color(0x6c5ce7),
     new THREE.Color(0xfd79a8),
@@ -153,28 +158,74 @@ function createNebula() {
     new THREE.Color(0x0984e3)
   ]
 
-  for (let i = 0; i < count; i++) {
-    const r = 2 + Math.random() * 12
-    const theta = Math.random() * Math.PI * 2
-    const y = (Math.random() - 0.5) * 3
-    positions[i * 3] = Math.cos(theta) * r + (Math.random() - 0.5) * 2
-    positions[i * 3 + 1] = y
-    positions[i * 3 + 2] = Math.sin(theta) * r + (Math.random() - 0.5) * 2
+  // 旋臂数量和参数
+  const ARM_COUNT = 3
+  const ARM_SPREAD = 0.6
+
+  // === 旋臂粒子 ===
+  const armCount = 2500
+  const armGeo = new THREE.BufferGeometry()
+  const armPos = new Float32Array(armCount * 3)
+  const armCol = new Float32Array(armCount * 3)
+
+  for (let i = 0; i < armCount; i++) {
+    const arm = Math.floor(Math.random() * ARM_COUNT)
+    const baseAngle = (arm / ARM_COUNT) * Math.PI * 2
+    const r = 1.5 + Math.pow(Math.random(), 0.5) * 14  // 更多粒子靠近中心
+    const spiralAngle = baseAngle + r * 0.25  // 旋臂旋转角度
+    const spread = (Math.random() - 0.5) * ARM_SPREAD * (1 + r * 0.1)
+    const angle = spiralAngle + spread
+
+    // 垂直方向：中心厚，边缘薄（类似真实星系盘面）
+    const thickness = Math.max(0.3, 2.5 * (1 - r / 16))
+    const y = (Math.random() - 0.5) * thickness * 2
+
+    armPos[i * 3] = Math.cos(angle) * r
+    armPos[i * 3 + 1] = y
+    armPos[i * 3 + 2] = Math.sin(angle) * r
 
     const c = nebulaColors[Math.floor(Math.random() * nebulaColors.length)]
-    colors[i * 3] = c.r
-    colors[i * 3 + 1] = c.g
-    colors[i * 3 + 2] = c.b
+    armCol[i * 3] = c.r
+    armCol[i * 3 + 1] = c.g
+    armCol[i * 3 + 2] = c.b
   }
 
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  const material = new THREE.PointsMaterial({
-    size: 0.08, vertexColors: true, transparent: true, opacity: 0.3,
+  armGeo.setAttribute('position', new THREE.BufferAttribute(armPos, 3))
+  armGeo.setAttribute('color', new THREE.BufferAttribute(armCol, 3))
+  const armMat = new THREE.PointsMaterial({
+    size: 0.07, vertexColors: true, transparent: true, opacity: 0.35,
     blending: THREE.AdditiveBlending, depthWrite: false
   })
-  nebulaParticles = new THREE.Points(geometry, material)
-  scene.add(nebulaParticles)
+  nebulaGroup.add(new THREE.Points(armGeo, armMat))
+
+  // === 弥散星云粒子（填补旋臂之间的空白，增加立体感）===
+  const diffuseCount = 1500
+  const diffGeo = new THREE.BufferGeometry()
+  const diffPos = new Float32Array(diffuseCount * 3)
+  const diffCol = new Float32Array(diffuseCount * 3)
+
+  for (let i = 0; i < diffuseCount; i++) {
+    const r = Math.pow(Math.random(), 0.6) * 13
+    const theta = Math.random() * Math.PI * 2
+    const y = (Math.random() - 0.5) * 4  // 比旋臂更厚，增加立体感
+
+    diffPos[i * 3] = Math.cos(theta) * r + (Math.random() - 0.5) * 3
+    diffPos[i * 3 + 1] = y
+    diffPos[i * 3 + 2] = Math.sin(theta) * r + (Math.random() - 0.5) * 3
+
+    const c = nebulaColors[Math.floor(Math.random() * nebulaColors.length)]
+    diffCol[i * 3] = c.r * 0.6
+    diffCol[i * 3 + 1] = c.g * 0.6
+    diffCol[i * 3 + 2] = c.b * 0.6
+  }
+
+  diffGeo.setAttribute('position', new THREE.BufferAttribute(diffPos, 3))
+  diffGeo.setAttribute('color', new THREE.BufferAttribute(diffCol, 3))
+  const diffMat = new THREE.PointsMaterial({
+    size: 0.05, vertexColors: true, transparent: true, opacity: 0.15,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  })
+  nebulaGroup.add(new THREE.Points(diffGeo, diffMat))
 }
 
 function createGalaxyCore() {
@@ -237,8 +288,8 @@ function animate() {
   animId = requestAnimationFrame(animate)
 
   // Rotate nebula slowly
-  if (nebulaParticles) {
-    nebulaParticles.rotation.y += 0.0005
+  if (nebulaGroup) {
+    nebulaGroup.rotation.y += 0.0004
   }
   if (bgStars) {
     bgStars.rotation.y += 0.0001
@@ -432,5 +483,20 @@ onUnmounted(() => {
   padding: 4px 12px;
   border-radius: 8px;
   z-index: 5;
+}
+
+.galaxy-label {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  background: rgba(0,0,0,0.3);
+  padding: 6px 16px;
+  border-radius: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 </style>
