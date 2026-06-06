@@ -151,37 +151,62 @@ function createBackgroundStars() {
   scene.add(bgStars)
 }
 
-// 密铺暗星层 — 填满画布，加厚星空底色
+// 远景静态星尘层 — 纯均匀铺满全画布，不聚拢，做底色填充
 function createDenseStarDust() {
-  const count = 8000
-  const geo = new THREE.BufferGeometry()
-  const pos = new Float32Array(count * 3)
-  const sizes = new Float32Array(count)
+  const DUST_COUNT = 12000          // 总粒子数，可调：增大则更密
+  const INNER_R    = 8              // 最近距离
+  const OUTER_R    = 120            // 最远距离
+  const BASE_SIZE  = 0.045          // 基础点尺寸
+  const SIZE_VAR    = 0.025         // 尺寸随机浮动 ±
 
-  for (let i = 0; i < count; i++) {
-    // 均匀球壳分布，近处多远处少，确保任何视角都铺满
-    const r = 10 + Math.pow(Math.random(), 0.4) * 70
+  const geo = new THREE.BufferGeometry()
+  const pos = new Float32Array(DUST_COUNT * 3)
+  const col = new Float32Array(DUST_COUNT * 3)
+
+  // 色板：极低饱和冷色，模拟真实深空背景星
+  const palette = [
+    [0.50, 0.52, 0.65],   // 冷灰蓝
+    [0.45, 0.45, 0.58],   // 暗灰
+    [0.55, 0.50, 0.60],   // 微紫灰
+    [0.48, 0.55, 0.62],   // 暗青灰
+    [0.60, 0.58, 0.55],   // 暖灰（少量亮点）
+  ]
+
+  for (let i = 0; i < DUST_COUNT; i++) {
+    // 均匀球壳：r 在 [INNER_R, OUTER_R] 线性均匀
+    const r     = INNER_R + Math.random() * (OUTER_R - INNER_R)
+    // theta 均匀 [0, 2π]
     const theta = Math.random() * Math.PI * 2
-    const phi = Math.acos(2 * Math.random() - 1)
+    // phi 均匀球面（acos分布保证面积均匀）
+    const phi   = Math.acos(2 * Math.random() - 1)
+
     pos[i * 3]     = r * Math.sin(phi) * Math.cos(theta)
     pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta)
     pos[i * 3 + 2] = r * Math.cos(phi)
-    sizes[i] = 0.5 + Math.random() * 1.5  // 用 attribute 控制大小差异
+
+    const c = palette[Math.floor(Math.random() * palette.length)]
+    // 微小亮度浮动，避免完全一致
+    const flicker = 0.85 + Math.random() * 0.15
+    col[i * 3]     = c[0] * flicker
+    col[i * 3 + 1] = c[1] * flicker
+    col[i * 3 + 2] = c[2] * flicker
   }
 
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1))
+  geo.setAttribute('color',    new THREE.BufferAttribute(col, 3))
 
   const mat = new THREE.PointsMaterial({
-    size: 0.06,
-    color: 0x8888aa,
+    size: BASE_SIZE,
+    vertexColors: true,
     transparent: true,
-    opacity: 0.5,
+    opacity: 0.55,
     sizeAttenuation: true,
-    depthWrite: false
+    depthWrite: false,
+    blending: THREE.NormalBlending   // 不用 Additive，避免叠亮
   })
 
   starDust = new THREE.Points(geo, mat)
+  starDust.frustumCulled = false     // 始终渲染，不被裁剪
   scene.add(starDust)
 }
 
@@ -329,9 +354,9 @@ function animate() {
   if (bgStars) {
     bgStars.rotation.y += 0.0001
   }
+  // 星尘层：近乎静止，仅极微漂移制造景深感
   if (starDust) {
-    starDust.rotation.y += 0.00005
-    starDust.rotation.x += 0.00002
+    starDust.rotation.y += 0.00002
   }
 
   // Pulse star glows
